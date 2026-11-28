@@ -309,10 +309,11 @@ impl Library {
         }))
     }
 
-    /// Every exploration: slug, folder, brief and item count.
+    /// Every exploration: slug, folder, brief, item count, and folder dates.
     pub fn explore_list(&self) -> Result<Value> {
         let mut out = Vec::new();
-        for folder in self.collections()? {
+        let modified = crate::catalog::collection_modified(&self.conn)?;
+        for folder in crate::catalog::collection_rows(&self.conn)? {
             let Some(slug) = folder.source_id.as_deref().and_then(|s| s.strip_prefix("exploration:")) else {
                 continue;
             };
@@ -326,6 +327,7 @@ impl Library {
                 .map(|f| self.member_count(&f.id))
                 .sum::<Result<usize>>()?;
             out.push(json!({"slug":slug,"folder_id":folder.id,"name":folder.name,"brief":brief,"items":count,
+                "created_at":folder.created_at,"touched_at":folder.touched_at,"modified_at":modified.get(&folder.id),
                 "link":link(&self.context.library_id, &folder.id, None)}));
         }
         Ok(json!({"explorations":out}))

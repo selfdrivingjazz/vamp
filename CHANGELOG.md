@@ -7,6 +7,7 @@
   operation adds `created_at` and `modified_at`: the latest change inside a folder and its
   sub-folders (an item added, removed, edited, rated, tagged or trashed, or a new summary),
   not renames or views. Replicas fetch the times from the authority on their next sync.
+  `vamp collections list` and `vamp explore list` report the same folder dates.
 - The authority's background originals check emits `original_checked` only when an
   original's health changes. Each confirming check used to emit one, about 15,000 events
   an hour on a 10,000-item library, and every replica re-fetched each checked asset; a

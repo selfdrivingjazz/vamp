@@ -1610,7 +1610,7 @@ fn execute(cli: Cli) -> Result<Value> {
                         parent.as_deref(),
                         index,
                     )?)?),
-                    CollectionCommand::List => Ok(serde_json::to_value(library.collections()?)?),
+                    CollectionCommand::List => library.collections_list(),
                     CollectionCommand::Add {
                         collection_id,
                         asset_id,

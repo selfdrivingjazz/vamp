@@ -1141,6 +1141,21 @@ impl Library {
         }
         Ok(collections)
     }
+    /// The folder listing with the same derived modification times as the native collection view.
+    pub fn collections_list(&self) -> Result<Value> {
+        let mut modified = catalog::collection_modified(&self.conn)?;
+        let rows = self
+            .collections()?
+            .into_iter()
+            .map(|folder| {
+                let modified_at = modified.remove(&folder.id);
+                let mut row = serde_json::to_value(folder)?;
+                row["modified_at"] = json!(modified_at);
+                Ok(row)
+            })
+            .collect::<serde_json::Result<Vec<_>>>()?;
+        Ok(Value::Array(rows))
+    }
     /// Errors with `collection not found: <id>` unless the folder exists.
     pub fn ensure_collection(&self, id: &str) -> Result<()> {
         catalog::collection_exists(&self.conn, id)
