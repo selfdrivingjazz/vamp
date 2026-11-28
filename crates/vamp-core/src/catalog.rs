@@ -171,20 +171,39 @@ COMMIT;
 PRAGMA foreign_keys=ON;",
         )?;
     }
-    let existing_columns: HashSet<String> = conn
-        .prepare("SELECT name FROM pragma_table_xinfo('collections')")?
-        .query_map([], |r| r.get(0))?
-        .collect::<rusqlite::Result<_>>()?;
-    if !existing_columns.contains("touched_at") {
-        // Folder times, seeded once from the event journal (replicas' journals only hold local
-        // thumbnail events, so a replica refetches them from the authority).
-        conn.execute_batch(
-            "ALTER TABLE collections ADD COLUMN created_at TEXT;
+    let folder_times_missing = |conn: &Connection| {
+        conn.query_row(
+            "SELECT NOT EXISTS (SELECT 1 FROM pragma_table_xinfo('collections') WHERE name='touched_at')",
+            [],
+            |r| r.get::<_, bool>(0),
+        )
+    };
+    if folder_times_missing(conn)? {
+        // Commit the migration marker and backfill together. Check again under the write
+        // lock in case another process finished migrating while this process was waiting.
+        let tx = conn.unchecked_transaction()?;
+        if folder_times_missing(&tx)? {
+            tx.execute_batch(
+                "ALTER TABLE collections ADD COLUMN created_at TEXT;
 ALTER TABLE collections ADD COLUMN touched_at TEXT;
-UPDATE collections SET
-  created_at=(SELECT min(json_extract(e.document,'$.created_at')) FROM events e WHERE json_extract(e.document,'$.kind')='collection_created' AND json_extract(e.document,'$.payload.id')=collections.id),
-  touched_at=(SELECT max(json_extract(e.document,'$.created_at')) FROM events e WHERE json_extract(e.document,'$.kind')='collection_updated' AND json_extract(e.document,'$.payload.collection_id')=collections.id AND json_extract(e.document,'$.payload.operation') IN ('add','remove','describe'));",
-        )?;
+-- Aggregate in one journal scan, not one scan per collection and timestamp.
+WITH journal AS (
+    SELECT document, json_extract(document,'$.kind') AS kind FROM events
+), times AS (
+    SELECT CASE kind WHEN 'collection_created' THEN json_extract(document,'$.payload.id')
+                     ELSE json_extract(document,'$.payload.collection_id') END AS folder_id,
+           min(CASE WHEN kind='collection_created' THEN json_extract(document,'$.created_at') END) AS created_at,
+           max(CASE WHEN kind='collection_updated' THEN json_extract(document,'$.created_at') END) AS touched_at
+    FROM journal
+    WHERE kind='collection_created'
+       OR (kind='collection_updated' AND json_extract(document,'$.payload.operation') IN ('add','remove','describe'))
+    GROUP BY folder_id
+)
+UPDATE collections SET created_at=times.created_at, touched_at=times.touched_at
+FROM times WHERE collections.id=times.folder_id;",
+            )?;
+        }
+        tx.commit()?;
     }
     let tags_missing: bool = conn.query_row(
         "SELECT count(*)=0 FROM sqlite_master WHERE type='table' AND name='asset_tags'",
