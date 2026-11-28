@@ -253,6 +253,13 @@ pub struct Collection {
     /// Foreign identity from an imported source catalog.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub source_id: Option<String>,
+    /// When the folder was created (absent on folders older than the field with no history).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub created_at: Option<String>,
+    /// Last membership or description change of the folder itself; items' own edits are not
+    /// recorded here (see the `collections` operation's `modified_at`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub touched_at: Option<String>,
 }
 /// One smart-folder rule. Fields: tags, name, ext, rating, color, shape, width, height,
 /// created, modified, imported, description, url, folder, size. See protocol/contract.json

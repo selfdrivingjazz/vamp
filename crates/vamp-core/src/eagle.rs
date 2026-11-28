@@ -1142,6 +1142,8 @@ fn sync_folders(
                 color: text(&node["iconColor"]),
                 icon: text(&node["icon"]),
                 source_id: Some(format!("eagle:{eid}")),
+                created_at: Some(now()),
+                touched_at: None,
             };
             let changed = previous.is_none_or(|p| {
                 (

@@ -976,6 +976,29 @@ pub(crate) fn store_view(tx: &Transaction, state: &Path, view: &AssetView) -> Re
     Ok(())
 }
 
+/// A replica built before folders carried times has none; one refetch of the authority's
+/// folders supplies them (later folder events refetch anyway). The marker is set once the
+/// authority answered with times, so an older authority is asked again after it upgrades.
+fn refresh_collection_times(library: &mut Library, client: &Client) -> Result<()> {
+    let done: bool = library.conn.query_row(
+        "SELECT EXISTS(SELECT 1 FROM replica_state WHERE key='collection_times')",
+        [],
+        |r| r.get(0),
+    )?;
+    if done {
+        return Ok(());
+    }
+    let collections: Vec<Collection> = client.get_json("/collections", &[])?;
+    let timed = collections.is_empty() || collections.iter().any(|c| c.created_at.is_some() || c.touched_at.is_some());
+    let tx = library.conn.transaction()?;
+    apply_collections(&tx, &collections)?;
+    if timed {
+        tx.execute("INSERT OR IGNORE INTO replica_state(key,value) VALUES('collection_times',1)", [])?;
+    }
+    tx.commit()?;
+    Ok(())
+}
+
 fn apply_collections(tx: &Transaction, collections: &[Collection]) -> Result<()> {
     tx.execute("DELETE FROM memberships", [])?;
     tx.execute("DELETE FROM collections", [])?;
@@ -1262,6 +1285,7 @@ fn pull(
     );
     let latest = hello["cursor"].as_u64().context("remote library did not report an event cursor")?;
     ensure!(latest >= after, "remote event cursor is behind the replica");
+    refresh_collection_times(library, &client)?;
     let page = |after: u64| -> Result<Vec<Event>> {
         client.get_json(
             "/events",

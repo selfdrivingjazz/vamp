@@ -206,6 +206,8 @@ impl Library {
             color: None,
             icon: None,
             source_id: Some(source_id.into()),
+            created_at: Some(now()),
+            touched_at: None,
         };
         catalog::insert_collection(&tx, &collection)?;
         emit(&tx, &self.context, "collection_created", None, json!(&collection))?;
@@ -762,6 +764,78 @@ mod tests {
             assert!(warning.contains("video poster generation requires ffmpeg"), "{warning}");
             assert!(!warning.contains("is not an image"));
         });
+    }
+
+    /// "Recently modified" is the latest change inside an exploration, not the folder's rename
+    /// or its views; replicas read it from the same catalog columns and member documents.
+    #[test]
+    fn exploration_modified_tracks_inner_changes() {
+        let (_dir, mut library) = library();
+        let tick = || std::thread::sleep(std::time::Duration::from_millis(5));
+        let (a, b, item) = with_actor(Some("agent:test".into()), || {
+            let a = library.explore_ensure("alpha", Some("Alpha"), Some("brief")).unwrap();
+            let item = library.explore_add("alpha", finding("One", bytes(1, None)), None).unwrap();
+            tick();
+            let b = library.explore_ensure("beta", Some("Beta"), Some("brief")).unwrap();
+            library.explore_add("beta", finding("Two", bytes(2, None)), None).unwrap();
+            (a["folder_id"].as_str().unwrap().to_owned(), b["folder_id"].as_str().unwrap().to_owned(),
+             item["asset"]["id"].as_str().unwrap().to_owned())
+        });
+        let modified = |library: &Library| catalog::collection_modified(&library.conn).unwrap();
+        let newest = |library: &Library| {
+            let m = modified(library);
+            if m[&a] > m[&b] { "alpha" } else { "beta" }
+        };
+        assert_eq!(newest(&library), "beta");
+        // The root folder rolls up its children; renaming the old exploration changes nothing.
+        let root = library.collections().unwrap().into_iter().find(|c| c.name == ROOT_NAME).unwrap();
+        assert_eq!(modified(&library)[&root.id], modified(&library)[&b]);
+        tick();
+        library.collection_rename(&a, "Alpha renamed").unwrap();
+        assert_eq!(newest(&library), "beta");
+        // Rating an item inside the old exploration makes it the newest.
+        tick();
+        library.update(&item, MetadataPatch { rating: Some(4), ..Default::default() }, None).unwrap();
+        assert_eq!(newest(&library), "alpha");
+        // A summary update, a trashed item and a view each behave as described.
+        tick();
+        with_actor(Some("agent:test".into()), || library.explore_summary("beta", "findings").unwrap());
+        assert_eq!(newest(&library), "beta");
+        tick();
+        library.trash(&[item.clone()], None).unwrap();
+        assert_eq!(newest(&library), "alpha");
+        tick();
+        library.touch(&item).unwrap();
+        let before = modified(&library);
+        assert_eq!(before[&a], modified(&library)[&a]);
+        assert_eq!(newest(&library), "alpha");
+        // Folders carry a creation time and expose it to replicas through the protocol type.
+        let rows = library.collections().unwrap();
+        assert!(rows.iter().all(|c| c.created_at.is_some()));
+        assert!(rows.iter().find(|c| c.id == a).unwrap().touched_at.is_some());
+    }
+
+    #[test]
+    fn folder_times_backfill_from_the_event_journal() {
+        let dir = tempfile::tempdir().unwrap();
+        let home = dir.path().join("home");
+        let mut library = Library::init(&home, "test", None, None).unwrap();
+        let id = with_actor(Some("agent:test".into()), || {
+            let shown = library.explore_ensure("old", Some("Old"), Some("brief")).unwrap();
+            library.explore_add("old", finding("One", bytes(1, None)), None).unwrap();
+            shown["folder_id"].as_str().unwrap().to_owned()
+        });
+        let timed = library.collections().unwrap().into_iter().find(|c| c.id == id).unwrap();
+        // A catalog from before the columns existed.
+        library.conn.execute_batch("ALTER TABLE collections DROP COLUMN created_at; ALTER TABLE collections DROP COLUMN touched_at;").unwrap();
+        drop(library);
+        let library = Library::open(&home, None).unwrap();
+        let backfilled = library.collections().unwrap().into_iter().find(|c| c.id == id).unwrap();
+        // The journal's stamp is taken a moment after the column's; same second.
+        let second = |t: &Option<String>| t.as_deref().map(|t| t[..19].to_owned());
+        assert!(backfilled.created_at.is_some() && backfilled.touched_at.is_some());
+        assert_eq!(second(&backfilled.created_at), second(&timed.created_at));
+        assert_eq!(second(&backfilled.touched_at), second(&timed.touched_at));
     }
 
     // One test owns VAMP_ACTOR (process-wide) by switching per-thread actors instead.

@@ -171,6 +171,21 @@ COMMIT;
 PRAGMA foreign_keys=ON;",
         )?;
     }
+    let existing_columns: HashSet<String> = conn
+        .prepare("SELECT name FROM pragma_table_xinfo('collections')")?
+        .query_map([], |r| r.get(0))?
+        .collect::<rusqlite::Result<_>>()?;
+    if !existing_columns.contains("touched_at") {
+        // Folder times, seeded once from the event journal (replicas' journals only hold local
+        // thumbnail events, so a replica refetches them from the authority).
+        conn.execute_batch(
+            "ALTER TABLE collections ADD COLUMN created_at TEXT;
+ALTER TABLE collections ADD COLUMN touched_at TEXT;
+UPDATE collections SET
+  created_at=(SELECT min(json_extract(e.document,'$.created_at')) FROM events e WHERE json_extract(e.document,'$.kind')='collection_created' AND json_extract(e.document,'$.payload.id')=collections.id),
+  touched_at=(SELECT max(json_extract(e.document,'$.created_at')) FROM events e WHERE json_extract(e.document,'$.kind')='collection_updated' AND json_extract(e.document,'$.payload.collection_id')=collections.id AND json_extract(e.document,'$.payload.operation') IN ('add','remove','describe'));",
+        )?;
+    }
     let tags_missing: bool = conn.query_row(
         "SELECT count(*)=0 FROM sqlite_master WHERE type='table' AND name='asset_tags'",
         [],
@@ -825,7 +840,7 @@ pub(crate) fn collection_exists(conn: &Connection, id: &str) -> Result<()> {
 }
 pub(crate) fn insert_collection(tx: &Transaction, c: &Collection) -> Result<()> {
     tx.execute(
-        "INSERT INTO collections(id,name,parent_id,sort_order,description,color,icon,source_id) VALUES(?1,?2,?3,?4,?5,?6,?7,?8) ON CONFLICT(id) DO UPDATE SET name=excluded.name,parent_id=excluded.parent_id,sort_order=excluded.sort_order,description=excluded.description,color=excluded.color,icon=excluded.icon,source_id=excluded.source_id",
+        "INSERT INTO collections(id,name,parent_id,sort_order,description,color,icon,source_id,created_at,touched_at) VALUES(?1,?2,?3,?4,?5,?6,?7,?8,?9,?10) ON CONFLICT(id) DO UPDATE SET name=excluded.name,parent_id=excluded.parent_id,sort_order=excluded.sort_order,description=excluded.description,color=excluded.color,icon=excluded.icon,source_id=excluded.source_id,created_at=coalesce(collections.created_at,excluded.created_at),touched_at=coalesce(excluded.touched_at,collections.touched_at)",
         params![
             c.id,
             c.name,
@@ -834,15 +849,72 @@ pub(crate) fn insert_collection(tx: &Transaction, c: &Collection) -> Result<()> 
             c.description,
             c.color,
             c.icon,
-            c.source_id
+            c.source_id,
+            c.created_at,
+            c.touched_at
         ],
     )?;
     Ok(())
 }
+/// Stamps a folder's own membership or description change.
+pub(crate) fn touch_collection(tx: &Transaction, id: &str) -> Result<()> {
+    tx.execute(
+        "UPDATE collections SET touched_at=?2 WHERE id=?1",
+        params![id, now()],
+    )?;
+    Ok(())
+}
+/// Latest change inside each folder and its sub-folders: the folder's own `touched_at` and
+/// every member's `updated_at` (trashed members included, so trashing counts; viewing does
+/// not). Falls back to the folder's creation time. Folders with no history are absent.
+pub(crate) fn collection_modified(conn: &Connection) -> Result<HashMap<String, String>> {
+    let mut latest: HashMap<String, String> = HashMap::new();
+    fn bump(latest: &mut HashMap<String, String>, id: &str, at: String) {
+        match latest.get_mut(id) {
+            Some(current) if *current >= at => {}
+            Some(current) => *current = at,
+            None => {
+                latest.insert(id.to_owned(), at);
+            }
+        }
+    }
+    let mut stmt = conn.prepare_cached(
+        "SELECT m.collection_id, max(json_extract(a.document,'$.updated_at')) FROM memberships m JOIN assets a ON a.id=m.asset_id WHERE a.deleted=0 GROUP BY m.collection_id",
+    )?;
+    for row in stmt.query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, Option<String>>(1)?)))? {
+        if let (id, Some(at)) = row? {
+            bump(&mut latest, &id, at);
+        }
+    }
+    let mut parents: HashMap<String, String> = HashMap::new();
+    let mut stmt = conn.prepare_cached("SELECT id,parent_id,created_at,touched_at FROM collections")?;
+    for row in stmt.query_map([], |r| {
+        Ok((r.get::<_, String>(0)?, r.get::<_, Option<String>>(1)?, r.get::<_, Option<String>>(2)?, r.get::<_, Option<String>>(3)?))
+    })? {
+        let (id, parent, created, touched) = row?;
+        if let Some(at) = touched.or(created) {
+            bump(&mut latest, &id, at);
+        }
+        if let Some(parent) = parent {
+            parents.insert(id, parent);
+        }
+    }
+    // Roll each folder's time up its ancestors (a hop cap stops a corrupt parent cycle).
+    let direct: Vec<(String, String)> = latest.iter().map(|(k, v)| (k.clone(), v.clone())).collect();
+    for (id, at) in direct {
+        let mut cursor = id;
+        for _ in 0..64 {
+            let Some(parent) = parents.get(&cursor) else { break };
+            bump(&mut latest, parent, at.clone());
+            cursor = parent.clone();
+        }
+    }
+    Ok(latest)
+}
 /// All folders without memberships, parents before children.
 pub(crate) fn collection_rows(conn: &Connection) -> Result<Vec<Collection>> {
     let mut stmt = conn.prepare_cached(
-        "SELECT id,name,parent_id,sort_order,description,color,icon,source_id FROM collections",
+        "SELECT id,name,parent_id,sort_order,description,color,icon,source_id,created_at,touched_at FROM collections",
     )?;
     let rows = stmt
         .query_map([], |r| {
@@ -856,6 +928,8 @@ pub(crate) fn collection_rows(conn: &Connection) -> Result<Vec<Collection>> {
                 color: r.get(5)?,
                 icon: r.get(6)?,
                 source_id: r.get(7)?,
+                created_at: r.get(8)?,
+                touched_at: r.get(9)?,
             })
         })?
         .collect::<rusqlite::Result<Vec<_>>>()?;

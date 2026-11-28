@@ -1114,6 +1114,8 @@ impl Library {
             color: None,
             icon: None,
             source_id: None,
+            created_at: Some(now()),
+            touched_at: None,
         };
         catalog::insert_collection(&tx, &collection)?;
         emit(
@@ -1175,6 +1177,7 @@ impl Library {
             )?
         };
         if changed > 0 {
+            catalog::touch_collection(&tx, collection_id)?;
             emit(
                 &tx,
                 &self.context,
@@ -1220,6 +1223,7 @@ impl Library {
             params![collection_id, description],
         )?;
         ensure!(changed == 1, "collection not found");
+        catalog::touch_collection(&tx, collection_id)?;
         emit(
             &tx,
             &self.context,

@@ -564,10 +564,11 @@ pub fn dispatch(library: &mut Library, request: Request) -> Result<Value> {
             let counts: BTreeMap<String, i64> = stmt
                 .query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?
                 .collect::<rusqlite::Result<_>>()?;
+            let modified = catalog::collection_modified(&library.conn)?;
             let rows = catalog::collection_rows(&library.conn)?
                 .into_iter()
                 .map(|c| {
-                    json!({"id":c.id,"name":c.name,"count":counts.get(&c.id).copied().unwrap_or(0),"parent_id":c.parent_id,"sort_order":c.sort_order,"color":c.color,"icon":c.icon,"description":c.description,"source_id":c.source_id})
+                    json!({"id":c.id,"name":c.name,"count":counts.get(&c.id).copied().unwrap_or(0),"parent_id":c.parent_id,"sort_order":c.sort_order,"color":c.color,"icon":c.icon,"description":c.description,"source_id":c.source_id,"created_at":c.created_at,"modified_at":modified.get(&c.id)})
                 })
                 .collect::<Vec<_>>();
             Ok(json!(rows))
