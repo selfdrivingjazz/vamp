@@ -1,4 +1,4 @@
-//! Shared, opt-in diagnostics for VAMP and the Vampire apps. Consent is scoped
+//! Shared, opt-in diagnostics for VAMP and the vamp apps. Consent is scoped
 //! to the diagnostics home, endpoint, and policy. Only typed, bucketed events
 //! reach the user-chosen OTLP/HTTP endpoint.
 

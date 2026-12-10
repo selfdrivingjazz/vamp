@@ -18,7 +18,7 @@ fn get(url: &str) -> (u16, String, String) {
     (status, kind, response.body_mut().read_to_string().unwrap())
 }
 
-/// `/open` bounces http(s)-only link handlers to the app's vampire:// deeplink without any
+/// `/open` bounces http(s)-only link handlers to the app's vamp:// deeplink without any
 /// authentication (the API itself still demands it) and only for UUID-shaped ids.
 #[test]
 fn open_bounces_to_the_app_deeplink_without_auth() {
@@ -39,13 +39,13 @@ fn open_bounces_to_the_app_deeplink_without_auth() {
     );
     let (status, kind, page) = get(&format!("{base}/open?library={library}&folder={folder}&asset={asset}"));
     assert_eq!((status, kind.as_str()), (200, "text/html; charset=utf-8"));
-    let target = format!("vampire://open?library={library}&amp;folder={folder}&amp;asset={asset}");
+    let target = format!("vamp://open?library={library}&amp;folder={folder}&amp;asset={asset}");
     assert!(page.contains(&format!("content=\"0; url={target}\"")), "{page}");
     assert!(page.contains(&format!("<a href=\"{target}\">")), "{page}");
 
     let (status, _, page) = get(&format!("{base}/open?library={library}&folder={folder}"));
     assert_eq!(status, 200);
-    assert!(page.contains(&format!("vampire://open?library={library}&amp;folder={folder}\"")), "{page}");
+    assert!(page.contains(&format!("vamp://open?library={library}&amp;folder={folder}\"")), "{page}");
 
     for bad in [
         format!("library={library}"),

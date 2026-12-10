@@ -12,8 +12,8 @@
 use super::*;
 use std::collections::{BTreeMap, HashSet};
 
-/// URL scheme the Vampire Mac app registers: `vampire://open?library=…&folder=…[&asset=…]`.
-pub const SCHEME: &str = "vampire";
+/// URL scheme the vamp Mac app registers: `vamp://open?library=…&folder=…[&asset=…]`.
+pub const SCHEME: &str = "vamp";
 const ROOT_NAME: &str = "Explorations";
 const ROOT_SOURCE: &str = "explorations";
 /// Separates the brief from the findings summary in the folder description.
@@ -64,7 +64,7 @@ fn join_description(brief: &str, summary: &str) -> String {
     }
 }
 
-/// The deeplink opening `folder` (and selecting `asset`) in the Vampire app.
+/// The deeplink opening `folder` (and selecting `asset`) in the vamp app.
 pub fn link(library_id: &str, folder: &str, asset: Option<&str>) -> String {
     let mut url = format!("{SCHEME}://open?library={library_id}&folder={folder}");
     if let Some(asset) = asset {
@@ -284,7 +284,7 @@ impl Library {
 
     /// Links opening exploration `slug` (selecting `asset`) in the Mac app: `url`, the http
     /// bounce page `server` (a vamp-server base URL) serves at `/open` (clickable where only
-    /// http(s) is linkified; null without a server), `app_url`, the `vampire://` deeplink
+    /// http(s) is linkified; null without a server), `app_url`, the `vamp://` deeplink
     /// itself, and `open`, a shell command opening it.
     pub fn explore_link(&self, slug: &str, asset: Option<&str>, server: Option<&str>) -> Result<Value> {
         if let Some(server) = server {
@@ -891,9 +891,9 @@ mod tests {
             let linked = library.explore_link("vamp-sh", Some(&card_id), Some("http://authority.example:7777/")).unwrap();
             let query = format!("library={}&folder={}&asset={card_id}", library.context.library_id, shown["folder_id"].as_str().unwrap());
             assert_eq!(linked["url"], format!("http://authority.example:7777/open?{query}"));
-            assert_eq!(linked["app_url"], format!("vampire://open?{query}"));
-            assert_eq!(linked["open"], format!("open 'vampire://open?{query}'"));
-            assert!(library.explore_link("vamp-sh", None, Some("vampire://x")).is_err());
+            assert_eq!(linked["app_url"], format!("vamp://open?{query}"));
+            assert_eq!(linked["open"], format!("open 'vamp://open?{query}'"));
+            assert!(library.explore_link("vamp-sh", None, Some("vamp://x")).is_err());
             assert_eq!(library.explore_link("vamp-sh", None, None).unwrap()["url"], Value::Null);
             assert_eq!(library.explore_changes("vamp-sh", None, false).unwrap()["advanced"], false);
             let read_tables: i64 = library.conn.query_row(

@@ -269,7 +269,7 @@ fn app_agent() -> Result<()> {
         bind: String,
     }
     let settings = PathBuf::from(std::env::var_os("HOME").context("HOME is not set")?)
-        .join("Library/Application Support/VAMP/vampire-agent.json");
+        .join("Library/Application Support/vamp/vamp-agent.json");
     let file = std::fs::File::open(settings)?;
     let metadata = file.metadata()?;
     ensure!(
@@ -497,7 +497,7 @@ fn run(cli: Cli, home: &Path, reporter: Option<&Arc<Reporter>>) -> Result<()> {
                 AuthMode::Tailscale => format!("vamp join {url} (allowlisted) or add --token TOKEN"),
             };
             eprintln!(
-                "vamp-server: other machines: {join} (later changes: vamp sync); Vampire: Connect to Server…"
+                "vamp-server: other machines: {join} (later changes: vamp sync); vamp: Connect to Server…"
             );
             let telemetry = reporter.map(|reporter| Telemetry::new(reporter.clone()));
             if let Some(telemetry) = &telemetry {

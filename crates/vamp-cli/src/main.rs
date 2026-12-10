@@ -198,7 +198,7 @@ enum Command {
         #[arg(long = "drive-root", value_name = "AUTHORITY=LOCAL")]
         drive_roots: Vec<String>,
     },
-    /// Serve this authority library (current or --context) to other machines and the Vampire
+    /// Serve this authority library (current or --context) to other machines and the vamp
     /// apps: runs the vamp-server installed beside vamp (`vamp-server serve --help` lists every
     /// option). Binds 127.0.0.1:7777, this machine only, unless --bind says otherwise; prints
     /// the URL, where the token is and how another machine joins.
@@ -841,7 +841,7 @@ enum ExploreCommand {
     Show { slug: String },
     List,
     /// Links opening the exploration (selecting --asset) in the Mac app: url (http bounce
-    /// through vamp-server's /open, clickable in any terminal), app_url (the vampire://
+    /// through vamp-server's /open, clickable in any terminal), app_url (the vamp://
     /// deeplink) and open (a quoted shell command for it).
     Link {
         slug: String,
@@ -1289,7 +1289,7 @@ fn execute(cli: Cli) -> Result<Value> {
             let mut library = Library::open(&home, cli.context.as_deref())?;
             ensure!(
                 library.context.remote.is_none() || !mutates(&command),
-                "this context is a read-only replica; change the authority library (vamp-server) or use the Vampire app, then vamp sync"
+                "this context is a read-only replica; change the authority library (vamp-server) or use the vamp app, then vamp sync"
             );
             match command {
                 Command::Doctor { fix, search } => {

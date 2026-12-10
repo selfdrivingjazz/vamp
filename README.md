@@ -167,7 +167,7 @@ mapping; the app does not upload, copy, or relocate a selected file.
 
 ## Share a library
 
-One machine owns a library (the authority); other machines and the Vampire apps attach
+One machine owns a library (the authority); other machines and the vamp apps attach
 replicas that sync from it.
 
 ```sh
@@ -188,7 +188,7 @@ If the bearer token changes, join the same URL under the same context name with 
 new token. This updates the credential without replacing the mirror or its caches.
 
 To join by code, run `vamp serve --bind tailnet --pairing` on the authority and
-generate a code in the Vampire Mac app on that same machine. On another connected
+generate a code in the vamp Mac app on that same machine. On another connected
 Tailscale device, use the app or run `vamp join --code CODE`. The code expires in
 three minutes, can be used once, and carries no permanent credential. The authority
 records paired devices separately from its owner token. Codes, QR links and paired
@@ -204,7 +204,7 @@ The CLI and the app can sync the same local mirror. Only one pulls at a time; wa
 readers still see the applied changes. If a remote edit succeeds but the mirror cannot
 catch up, the native result includes `sync_pending`. Sync again rather than repeating the edit.
 
-The Vampire Mac app offers running local servers and nearby DNS-SD servers in its welcome
+The vamp Mac app offers running local servers and nearby DNS-SD servers in its welcome
 and **Connect to Server…** sheet. It checks the server's ID before offering it and doesn't
 connect without a choice. The iOS app uses **Connect via Tailnet** (host, port, optional token).
 On [Tailscale](https://tailscale.com), `vamp serve --bind tailnet` binds to this machine's
@@ -309,7 +309,7 @@ executable with the absolute path printed by `command -v vamp`, then restart Cla
 }
 ```
 
-Vampire for Mac has **Settings → Agents → Connect to Claude Desktop**: it detects Claude,
+vamp for Mac has **Settings → Agents → Connect to Claude Desktop**: it detects Claude,
 asks before changing its configuration, preserves other servers and backs up the old file.
 It uses the app's bundled CLI and the current library.
 
@@ -359,8 +359,8 @@ vamp --context refs relay connect # keep running; read-only by default
 
 Pairing codes expire after ten minutes and can be exchanged only once. They are not
 long-lived tunnel credentials; do not share them. `--pair-code` cannot be combined with
-`--token-file`. Vampire for Mac can pair directly from the account page's
-`vampire://relay/pair?code=...` link.
+`--token-file`. vamp for Mac can pair directly from the account page's
+`vamp://relay/pair?code=...` link.
 
 If direct pairing is unavailable, download a tunnel token from the account page and run
 `vamp relay login --token-file /path/to/tunnel-token.json`. Browser downloads with mode
@@ -373,7 +373,7 @@ Add the URL from `relay status` as a custom MCP connector in your AI client and 
 OAuth consent. Remote write access requires both `relay connect --read-write` on the
 computer and a write-capable OAuth grant; either side remaining read-only prevents writes.
 `vamp relay logout` removes this computer's saved credential; revoke tunnel tokens and
-AI-client grants on the account page when needed. Vampire for Mac exposes the read-only
+AI-client grants on the account page when needed. vamp for Mac exposes the read-only
 tunnel in **Settings → Agents → Use from ChatGPT and Claude anywhere**.
 
 The tunnel preserves MCP's per-request `Mcp-Method` and `Mcp-Name` metadata alongside
@@ -391,7 +391,7 @@ content or credentials. Transport failures use the fixed `transport_error` categ
 | `crates/vamp-core` | `vamp-core` | The engine: SQLite catalog, library import, thumbnails, processors and jobs, explorations, replica sync (feature `remote`), native operations (feature `native`) |
 | `crates/vamp-cli` | `vamp-cli` (binary `vamp`) | The command-line tool |
 | `crates/vamp-media` | `vamp-media` | Optional helper `vamp` and `vamp-core` call for image decoding (HEIC/AVIF/PSD included), video posters (optional ffmpeg), thumbnails and colors |
-| `crates/vamp-server` | `vamp-server` | HTTP server for one authority library: the `/v1` API replicas, the Vampire apps and the browser clipper use; token or Tailscale identity auth; background processor jobs and thumbnail tiers (`vamp serve` runs it) |
+| `crates/vamp-server` | `vamp-server` | HTTP server for one authority library: the `/v1` API replicas, the vamp apps and the browser clipper use; token or Tailscale identity auth; background processor jobs and thumbnail tiers (`vamp serve` runs it) |
 | `crates/vamp-store` | `vamp-store` | S3-compatible object storage helper for cloud originals (one JSON request on stdin, one response on stdout) |
 | `vendor/tiny_http` | `tiny_http` 0.12.0 (patched) | The HTTP/1.1 server `vamp-server` uses, with a connection-pool fix (`vendor/tiny_http/VENDORED.md`); MIT OR Apache-2.0 |
 | `processors/` | | Optional local model processors (Florence-2 captions/tags, SigLIP embeddings) installed by `vamp setup install captions\|search` |
@@ -417,17 +417,17 @@ Feature `remote` of `vamp-cli` adds replica contexts of a `vamp-server` authorit
 fixtures). Release archives are built with `VAMP_RELEASE_TARGET=<target triple>` set, which
 is what lets `vamp self-update` pick its asset; source builds refuse to self-update.
 
-## Vampire
+## vamp
 
-Vampire is a separate, proprietary application built on VAMP: the Mac and iOS apps, the
+vamp is a separate, proprietary application built on VAMP: the Mac and iOS apps, the
 browser extension and the native bridge they use. It is not in this repository and is not
 covered by its license. Protocol use, independent implementations, the `vamp` CLI,
-`vamp-server` and `vamp-store` do not require Vampire.
+`vamp-server` and `vamp-store` do not require vamp.
 
 | Project | Contents | License |
 | --- | --- | --- |
 | This repository (`selfdrivingjazz/vamp`, public) | Protocol, engine, `vamp`, `vamp-media`, `vamp-server`, `vamp-store`, model processors, agent manual; releases | MIT |
-| Vampire (private) | Mac and iOS apps, browser extension, native bridge (`vamp-bridge`), app packaging and distribution | Proprietary |
+| `vampire` (private) | Mac and iOS apps, browser extension, native bridge (`vamp-bridge`), app packaging and distribution | Proprietary |
 
 ## License
 

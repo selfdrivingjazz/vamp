@@ -130,7 +130,7 @@ pub(crate) fn route(app: &App, request: &mut Request) -> Option<Reply> {
     let mut reply = match (request.method(), path) {
         (&Method::Post, "/v1/pairing/code") if owner => match pairing.issue(Instant::now()) {
             Ok(code) => json_reply(200, &serde_json::json!({
-                "code":code, "qr_payload":format!("vampire://join?code={code}"),
+                "code":code, "qr_payload":format!("vamp://join?code={code}"),
                 "expires_at":chrono::Utc::now().timestamp() + LIFETIME.as_secs() as i64,
             })),
             Err(_) => error_reply(500, "Couldn’t create a code."),

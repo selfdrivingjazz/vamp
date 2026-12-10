@@ -383,7 +383,7 @@
   },
   {
     "name": "vamp_explore_link",
-    "description": "Get the existing Vampire app/deeplink and optional server link for an exploration or one of its items.",
+    "description": "Get the existing vamp app/deeplink and optional server link for an exploration or one of its items.",
     "inputSchema": {
       "type": "object",
       "properties": {

@@ -1,5 +1,5 @@
 //! `GET /open?library=<id>&folder=<id>[&asset=<id>]`: an http bounce to the Mac app's
-//! `vampire://open?…` deeplink (printed by `vamp explore link`), for terminals and chat
+//! `vamp://open?…` deeplink (printed by `vamp explore link`), for terminals and chat
 //! clients that only linkify http(s) URLs. Unauthenticated like `/install.sh`: it reads
 //! nothing from the library and only echoes UUID-shaped ids back into the link.
 use tiny_http::{Method, Request, Response, StatusCode};
@@ -36,12 +36,12 @@ fn page(query: &str) -> Reply {
     // Only hex digits, '-', and the fixed URL text below: nothing needs escaping but '&'.
     let target = vamp_core::explore::link(library, folder, asset).replace('&', "&amp;");
     let body = format!(
-        "<!doctype html>\n<html><head><meta charset=\"utf-8\"><title>Open in Vampire</title>\n\
+        "<!doctype html>\n<html><head><meta charset=\"utf-8\"><title>Open in vamp</title>\n\
          <meta http-equiv=\"refresh\" content=\"0; url={target}\">\n\
          <meta name=\"viewport\" content=\"width=device-width\">\n\
          <style>body{{font:15px -apple-system,system-ui,sans-serif;background:#121212;color:#ddd;margin:4em auto;max-width:36em;padding:0 1em}}a{{color:#6fb6ff}}</style>\n\
-         </head><body>\n<p>Opening Vampire…</p>\n\
-         <p>If nothing happens, <a href=\"{target}\">open it in Vampire</a> (needs the Vampire app on this Mac).</p>\n\
+         </head><body>\n<p>Opening vamp…</p>\n\
+         <p>If nothing happens, <a href=\"{target}\">open it in vamp</a> (needs the vamp app on this Mac).</p>\n\
          </body></html>\n"
     );
     let len = body.len();

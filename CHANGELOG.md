@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Exploration links and Mac/iOS pairing codes now open the vamp app with `vamp://`.
 - Folders record when they were created and when their own membership or description last
   changed (`created_at`, `touched_at`, seeded from the event journal). The `collections`
   operation adds `created_at` and `modified_at`: the latest change inside a folder and its
@@ -25,7 +26,7 @@
   --no-extras` skips inherited processors; `vamp-server install-service` writes a user
   service on Linux or macOS.
 - Running servers register per user for local discovery. `serve --advertise` also announces
-  the library to nearby Vampire Macs via DNS-SD, without sharing any credentials.
+  the library to nearby vamp Macs via DNS-SD, without sharing any credentials.
 - `vamp serve --bind tailnet --pairing` enables three-minute, single-use device codes.
   `vamp join --code CODE` joins without a server address or owner token. Successful
   joins get their own credential; the server records when each device last connected.

@@ -90,7 +90,7 @@ pub fn schemas(read_only: bool) -> Vec<Value> {
         }), &["asset_id"], true),
         schema("vamp_explore_show", "Show an exploration's brief, findings summary, folders, items and app link.", json!({"slug":slug()}), &["slug"], true),
         schema("vamp_explore_list", "List explorations with briefs, folder IDs and item counts.", json!({}), &[], true),
-        schema("vamp_explore_link", "Get the existing Vampire app/deeplink and optional server link for an exploration or one of its items.", json!({
+        schema("vamp_explore_link", "Get the existing vamp app/deeplink and optional server link for an exploration or one of its items.", json!({
             "slug":slug(),"asset_id":id(),"server_url":text("Optional http(s) authority URL; otherwise use the context's configured URL.")
         }), &["slug"], true),
         schema("vamp_explore_changes", "Read other actors' changes since a cursor or this actor's last read. peek=true leaves the cursor unchanged. Read-only servers always peek and reject peek=false.", json!({
@@ -611,7 +611,7 @@ mod tests {
         assert_eq!(scratch.call("vamp_explore_show", json!({"slug":"study"}))["summary"], "Useful references");
         assert_eq!(scratch.call("vamp_explore_list", json!({}))["explorations"].as_array().unwrap().len(), 1);
         let link = scratch.call("vamp_explore_link", json!({"slug":"study","asset_id":asset_id}));
-        assert!(link.to_string().contains("vampire://"));
+        assert!(link.to_string().contains("vamp://"));
         vamp_core::with_actor(Some("owner:test".into()), || {
             Library::open(&scratch.0, None).unwrap().update(asset_id, MetadataPatch { rating:Some(5), ..MetadataPatch::default() }, None).unwrap();
         });

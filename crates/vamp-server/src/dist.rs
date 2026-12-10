@@ -104,7 +104,7 @@ mod tests {
         for ok in [
             "SKILL.md",
             "x86_64-unknown-linux-gnu/vamp",
-            "Vampire-1.2.dmg",
+            "vamp-1.2.dmg",
         ] {
             assert!(safe(ok), "{ok}");
         }
